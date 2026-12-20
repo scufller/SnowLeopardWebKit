@@ -20,12 +20,14 @@ REPO="$(cd "$TOOLCHAIN/../.." && pwd)"
 PREFIX="${CCTOOLS_PREFIX:-$TOOLCHAIN/build/cctools}"
 CLANG="$TOOLCHAIN/build/clang"
 SHARED="$REPO/AquaWebKitSupport/polyfill/polyfills/shared"
-SDK="${AQUAWEBKIT_SDK:-$(dirname "$REPO")/MacOSX26.1.sdk}"
+SDK="${AQUAWEBKIT_SDK:-$HOME/Downloads/MacOSX11.3.sdk}"
+HOST_SDK="$(xcrun --show-sdk-path 2>/dev/null || true)"
 COMMIT=e79d784d667816e4b15a0abd78828f9abb0a0b99
 URL="https://github.com/tpoechtrager/cctools-port/archive/${COMMIT}.tar.gz"
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/cctools-build.XXXXXX")"
-trap 'rc=$?; rm -rf "$WORK"; build_log_report $rc' EXIT
+echo "WORKDIR = $WORK"
+trap 'rc=$?; build_log_report $rc' EXIT
 
 echo "### Downloading cctools-port ${COMMIT}"
 curl -fsSL -o "$WORK/cctools.tar.gz" "$URL"
@@ -38,9 +40,14 @@ patch -p1 --batch -d "$WORK/cctools-port-${COMMIT}" < "$TOOLCHAIN/patches/cctool
 # this port links: open_memstream (10.13+), which libstuff's error paths call, and
 # _availability_version_check, which clang's __builtin_available lowering references.
 echo "### Building the 10.9 gap-fill shim"
-"$CLANG/bin/clang" -c -O2 -mmacosx-version-min=10.9 -I"$SHARED/include" \
+"$CLANG/bin/clang" \
+    ${HOST_SDK:+-isysroot "$HOST_SDK"} \
+    -c -O2 -mmacosx-version-min=10.9 -I"$SHARED/include" \
     -o "$WORK/open_memstream.o" "$SHARED/open_memstream.c"
-"$CLANG/bin/clang" -c -O2 -mmacosx-version-min=10.9 -I"$SHARED/include" \
+
+"$CLANG/bin/clang" \
+    ${HOST_SDK:+-isysroot "$HOST_SDK"} \
+    -c -O2 -mmacosx-version-min=10.9 -I"$SHARED/include" \
     -o "$WORK/os_version.o" "$SHARED/os_version.c"
 "$CLANG/bin/llvm-ar" rcs "$WORK/libgapshim.a" "$WORK/open_memstream.o" "$WORK/os_version.o"
 
@@ -51,21 +58,55 @@ cd "$SRC"
 CC="$CLANG/bin/clang" CXX="$CLANG/bin/clang++" \
 CFLAGS="-O2 -mmacosx-version-min=10.9 -I$SHARED/include" \
 CXXFLAGS="-O2 -std=c++11 -isysroot $SDK -mmacosx-version-min=10.9 -stdlib=libc++" \
-LDFLAGS="-Wl,-force_load,$WORK/libgapshim.a" \
+LDFLAGS="-isysroot $HOST_SDK -Wl,-syslibroot,$HOST_SDK -Wl,-force_load,$WORK/libgapshim.a" \
 ./configure --prefix="$PREFIX" \
     --disable-tapi-support --disable-lto-support --disable-xar-support
 
 # Only the directories holding the tools installed below. A whole-tree make would also build ld,
 # whose libcodedirectory.c calls htonll and DISPATCH_APPLY_AUTO, both 10.10+.
 echo "### Building cctools"
+
+export CPPFLAGS="-isysroot $SDK"
+export CFLAGS="-O2 -isysroot $SDK -mmacosx-version-min=10.9 -I$SHARED/include"
+export CXXFLAGS="-O2 -std=c++11 -isysroot $SDK -mmacosx-version-min=10.9 -stdlib=libc++"
+
 J="-j$(sysctl -n hw.ncpu)"
-make $J -C libstuff
-make $J -C libmacho
-make $J -C ar
-make $J -C misc
-make $J -C otool
-make $J -C ld64/src/3rd
-make $J -C ld64/src/other dyldinfo
+
+make $J \
+CPPFLAGS="$CPPFLAGS" \
+CFLAGS="$CFLAGS" \
+CXXFLAGS="$CXXFLAGS" \
+-C libstuff
+make $J \
+CPPFLAGS="$CPPFLAGS" \
+CFLAGS="$CFLAGS" \
+CXXFLAGS="$CXXFLAGS" \
+-C libmacho
+make $J \
+CPPFLAGS="$CPPFLAGS" \
+CFLAGS="$CFLAGS" \
+CXXFLAGS="$CXXFLAGS" \
+-C ar
+make $J \
+CPPFLAGS="$CPPFLAGS" \
+CFLAGS="$CFLAGS" \
+CXXFLAGS="$CXXFLAGS" \
+-C misc
+make $J \
+CPPFLAGS="$CPPFLAGS" \
+CFLAGS="$CFLAGS" \
+CXXFLAGS="$CXXFLAGS" \
+-C otool
+make $J \
+CPPFLAGS="$CPPFLAGS" \
+CFLAGS="$CFLAGS" \
+CXXFLAGS="$CXXFLAGS" \
+-C ld64/src/3rd
+make $J \
+CPPFLAGS="$CPPFLAGS" \
+CFLAGS="$CFLAGS" \
+CXXFLAGS="$CXXFLAGS" \
+-C ld64/src/other dyldinfo
 
 # What this port reads and edits Mach-O with, plus the tools the autotools, meson and cmake
 # sub-builds resolve off PATH themselves -- this directory is what they find.

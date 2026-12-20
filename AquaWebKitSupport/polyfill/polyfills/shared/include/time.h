@@ -29,7 +29,7 @@
  * missing if _ANSI_SOURCE or _POSIX_C_SOURCE are defined, which occurs when
  * _XOPEN_SOURCE is set. */
 
-#if __DARWIN_C_LEVEL >= 199309L
+#if __DARWIN_C_LEVEL >= 199309L && __MAC_OS_X_VERSION_MAX_ALLOWED < 101200
 
 /* Legacy implementation of clock_gettime */
 
@@ -75,10 +75,9 @@ __MP__END_DECLS
 
 #endif /* __DARWIN_C_LEVEL >= 199309L*/
 
-#if (__DARWIN_C_LEVEL >= __DARWIN_C_FULL) || \
-        (defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L) || \
-        (defined(__cplusplus) && __cplusplus >= 201703L)
-
+#if __MAC_OS_X_VERSION_MAX_ALLOWED < 101200 && \
+    ((defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L) || \
+     (defined(__cplusplus) && __cplusplus >= 201703L))
 /* Legacy implementation of timespec */
 
 #define TIME_UTC	1	/* time elapsed since epoch */

@@ -13,7 +13,7 @@ REPO="$(cd "$TOOLCHAIN/../.." && pwd)"
 SDK="${AQUAWEBKIT_SDK:-$(dirname "$REPO")/MacOSX26.1.sdk}"
 export MACOSX_DEPLOYMENT_TARGET=10.9
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/ccache-build.XXXXXX")"
-trap 'rc=$?; rm -rf "$WORK"; build_log_report $rc' EXIT
+trap 'rc=$?; build_log_report $rc' EXIT
 
 echo "### Downloading ccache $VERSION"
 curl -fsSL -o "$WORK/ccache.tar.gz" "https://github.com/ccache/ccache/releases/download/v${VERSION}/ccache-${VERSION}.tar.gz"
@@ -29,10 +29,10 @@ tar xzf "$WORK/ccache.tar.gz" -C "$WORK"
     -DCMAKE_ASM_COMPILER="$CLANG/bin/clang" \
     -DCMAKE_AR="$CLANG/bin/llvm-ar" \
     -DCMAKE_RANLIB="$CLANG/bin/llvm-ranlib" \
-    -DCMAKE_OSX_SYSROOT=/ -DCMAKE_OSX_DEPLOYMENT_TARGET=10.9 \
-    -DCMAKE_C_FLAGS=--no-default-config \
-    -DCMAKE_ASM_FLAGS=--no-default-config \
-    -DCMAKE_CXX_FLAGS="--no-default-config -isystem $SDK/usr/include/c++/v1 -D_LIBCPP_DISABLE_AVAILABILITY -faligned-allocation" \
+    -DCMAKE_OSX_SYSROOT="$SDK" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.9 \
+    -DCMAKE_C_FLAGS="--no-default-config -isysroot $SDK" \
+    -DCMAKE_ASM_FLAGS="--no-default-config -isysroot $SDK" \
+    -DCMAKE_CXX_FLAGS="--no-default-config -D_LIBCPP_DISABLE_AVAILABILITY -faligned-allocation" \
     -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=$CLANG/bin/ld64.lld -Wl,-platform_version,macos,10.9,10.9 -L$CLANG/lib -lc++abi -lunwind" \
     -DCMAKE_BUILD_RPATH="$CLANG/lib" \
     -DCMAKE_INSTALL_RPATH="@executable_path/../../clang/lib" \

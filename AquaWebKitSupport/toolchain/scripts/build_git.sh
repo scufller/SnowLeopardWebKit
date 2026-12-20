@@ -19,6 +19,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 build_log_open
 . "$HERE/../../scripts/host-headers.sh"
 TOOLCHAIN="$(cd "$HERE/.." && pwd)"
+REPO="$(cd "$TOOLCHAIN/../.." && pwd)"
+SDK="${AQUAWEBKIT_SDK:-$(dirname "$REPO")/MacOSX11.3.sdk}"
 CLANG="$TOOLCHAIN/build/clang"
 PREFIX="${GIT_PREFIX_DIR:-$TOOLCHAIN/build/git}"
 VERSION=2.45.4
@@ -49,8 +51,8 @@ patch -p1 < "$TOOLCHAIN/patches/git-fsevents-10.10-flags.patch"
 # toolchain. It requires the three dirs below to be spelled relative to the prefix.
 MAKE_ARGS=(
     CC="$CLANG/bin/clang"
-    CFLAGS="-O2 -isysroot /"
-    LDFLAGS="-isysroot /"
+    CFLAGS="-O2 -isysroot $SDK"
+    LDFLAGS="-isysroot $SDK"
     prefix="$PREFIX"
     gitexecdir=libexec/git-core
     template_dir=share/git-core/templates

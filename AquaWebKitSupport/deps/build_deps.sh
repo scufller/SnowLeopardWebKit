@@ -730,10 +730,10 @@ TOOLS="$SCRATCH/tools"
 MESON="$MESONENV/bin/meson"
 # The venv carries the pin it was built from, so changing it builds a new one -- and reaches every
 # meson package's recipe key, whose setup step is the pinned meson's.
-MESON_PIN="meson==1.12.1 packaging"
+MESON_PIN="meson==1.11.2 packaging"
 if [ ! -x "$MESON" ] || [ "$(cat "$MESONENV/.pin" 2>/dev/null)" != "$MESON_PIN" ]; then
     rm -rf "$MESONENV"
-    /usr/local/bin/python3 -m venv "$MESONENV"
+    "$HERE/../toolchain/build/python3/bin/python3" -m venv "$MESONENV"
     "$MESONENV/bin/pip" -q install $MESON_PIN
     printf '%s\n' "$MESON_PIN" > "$MESONENV/.pin"
 fi

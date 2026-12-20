@@ -16,6 +16,7 @@ TOOLCHAIN="$(cd "$HERE/.." && pwd)"
 CLANG="$TOOLCHAIN/build/clang"
 PREFIX="${OPENSSL_PREFIX:-$TOOLCHAIN/build/openssl}"
 CCDIR="$TOOLCHAIN/build/python3-cc"
+SDK="${AQUAWEBKIT_SDK:-$HOME/Downloads/MacOSX11.3.sdk}"
 VER=3.0.16
 SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/opensslbuild.XXXXXX")"
 trap 'rc=$?; rm -rf "$SCRATCH"; build_log_report $rc' EXIT
@@ -23,7 +24,10 @@ trap 'rc=$?; rm -rf "$SCRATCH"; build_log_report $rc' EXIT
 # The same vanilla cc wrapper build_python3.sh uses: the in-tree clang without its forced config,
 # tolerant of the legacy C in OpenSSL's own probes.
 mkdir -p "$CCDIR/bin"
-printf '#!/bin/sh\nexec "%s/bin/clang" --no-default-config -Wno-implicit-function-declaration -Wno-implicit-int "$@"\n' "$CLANG" > "$CCDIR/bin/cc"
+printf '#!/bin/sh\nexec "%s/bin/clang" --no-default-config -isysroot "%s" -Wno-implicit-function-declaration -Wno-implicit-int "$@"\n' \
+"$CLANG" "$SDK" > "$CCDIR/bin/cc"
+
+
 chmod +x "$CCDIR/bin/cc"
 
 rm -rf "$PREFIX"
@@ -33,7 +37,7 @@ curl -fsSLO "https://www.openssl.org/source/openssl-$VER.tar.gz"
 tar xf "openssl-$VER.tar.gz"
 cd "openssl-$VER"
 echo "### Configuring (prefix=$PREFIX)"
-CC="$CCDIR/bin/cc" ./Configure darwin64-x86_64-cc no-shared no-tests -fPIC \
+CC="$CCDIR/bin/cc" ./Configure darwin64-arm64-cc no-shared no-tests -fPIC \
     --prefix="$PREFIX" --libdir=lib -mmacosx-version-min=10.9
 echo "### Building + installing"
 make -s -j"$(sysctl -n hw.ncpu)"

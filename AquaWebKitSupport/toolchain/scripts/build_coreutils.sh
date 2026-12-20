@@ -11,12 +11,13 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$HERE/../../scripts/build-log.sh"
 build_log_open
 . "$HERE/../../scripts/host-headers.sh"
+SDK="$(xcrun --show-sdk-path)"
 TOOLCHAIN="$(cd "$HERE/.." && pwd)"
 CLANG="$TOOLCHAIN/build/clang"
 PREFIX="${COREUTILS_PREFIX:-$TOOLCHAIN/build/coreutils}"
 VER=9.12
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/coreutils-build.XXXXXX")"
-trap 'rc=$?; rm -rf "$WORK"; build_log_report $rc' EXIT
+trap 'rc=$?; echo "WORK=$WORK"; build_log_report $rc' EXIT
 export MACOSX_DEPLOYMENT_TARGET=10.9
 
 cd "$WORK"
@@ -31,8 +32,13 @@ echo "### Configuring"
 # The compile reads 10.9's own headers; --no-default-config drops the in-tree clang's forced link
 # set (libobjc and the base frameworks), so sort links libSystem alone. CFLAGS carries no -g, as
 # with the toolchain's other from-source builds: 10.9's dsymutil aborts on clang-22's DWARF.
-./configure CC="$CLANG/bin/clang --no-default-config" CFLAGS="-O2" \
-    --disable-nls --without-libgmp --without-openssl
+./configure \
+    CC="$CLANG/bin/clang --no-default-config" \
+    CFLAGS="-O2 -isysroot $SDK" \
+    LDFLAGS="-isysroot $SDK" \
+    --disable-nls \
+    --without-libgmp \
+    --without-openssl
 echo "### Building sort"
 # Automake generates BUILT_SOURCES (gnulib's replacement headers) only ahead of `all`; this goal
 # generates them alone, then src/sort builds with just the objects it links.

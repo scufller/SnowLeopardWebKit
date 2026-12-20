@@ -16,16 +16,19 @@ TOOLCHAIN="$(cd "$HERE/.." && pwd)"
 CLANG="$TOOLCHAIN/build/clang"
 PREFIX="${RUBY_PREFIX:-$TOOLCHAIN/build/ruby}"
 CCDIR="$TOOLCHAIN/build/ruby-cc"
+REPO="$(cd "$TOOLCHAIN/../.." && pwd)"
+SDK="${AQUAWEBKIT_SDK:-$(dirname "$REPO")/MacOSX11.3.sdk}"
 YAML_VER=0.2.5
 VER=3.4.9
 SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/rubybuild.XXXXXX")"
-trap 'rc=$?; rm -rf "$SCRATCH"; build_log_report $rc' EXIT
+trap 'rc=$?; echo "WORK=$WORK"; build_log_report $rc' EXIT
 
 # Vanilla cc wrapper: the in-tree clang without its forced config, tolerant of the
 # legacy C in Ruby's configure probes. It lives in the toolchain build tree because
 # rbconfig records this path as the interpreter's compiler.
 mkdir -p "$CCDIR/bin"
-printf '#!/bin/sh\nexec "%s/bin/clang" --no-default-config -Wno-implicit-function-declaration -Wno-implicit-int "$@"\n' "$CLANG" > "$CCDIR/bin/cc"
+printf '#!/bin/sh\nexec "%s/bin/clang" --no-default-config -isysroot "%s" -mmacosx-version-min=10.9 -Wno-implicit-function-declaration -Wno-implicit-int "$@"\n' \
+    "$CLANG" "$SDK" > "$CCDIR/bin/cc"
 chmod +x "$CCDIR/bin/cc"
 
 rm -rf "$PREFIX"
